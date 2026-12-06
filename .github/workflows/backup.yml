@@ -1,0 +1,26 @@
+# Daily encrypted database backup (the Supabase free plan has no automatic backups).
+# Use a PRIVATE repository. Secrets (Settings -> Secrets and variables -> Actions):
+#   BACKUP_DB_URL       read-only database connection string (session pooler, IPv4), role created with supabase/backup_role.sql
+#   BACKUP_AGE_PUBLIC_KEY   public key from `age-keygen` (keep the PRIVATE key offline, NOT in GitHub)
+name: database-backup
+on:
+  schedule: [{ cron: '30 20 * * *' }]    # 02:00 IST every day
+  workflow_dispatch: {}
+permissions: { contents: read }
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client age
+      - name: Dump and encrypt
+        env: { BACKUP_DB_URL: '${{ secrets.BACKUP_DB_URL }}', AGE_PUB: '${{ secrets.BACKUP_AGE_PUBLIC_KEY }}' }
+        run: |
+          set -euo pipefail
+          test -n "$BACKUP_DB_URL" && test -n "$AGE_PUB"
+          pg_dump "$BACKUP_DB_URL" --no-owner --no-privileges --schema=public --format=plain \
+            | gzip -9 | age -r "$AGE_PUB" -o "backup-$(date -u +%Y%m%d-%H%M).sql.gz.age"
+          ls -l backup-*.age
+      - uses: actions/upload-artifact@v4
+        with: { name: db-backup, path: 'backup-*.age', retention-days: 7, if-no-files-found: error }

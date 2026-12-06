@@ -1,33 +1,47 @@
-# Scoring and competition rules (as implemented)
+# Scoring and competition rules (as implemented, final-event build)
 
 **Where the rules live:** the database records trusted facts when the judge sets a verdict (`question_results`, written only by a trigger);
-the ranking rules are applied in `supabase/functions/_shared/scoring.ts` and served by the `leaderboard` Edge Function. The browser never sends or computes a score.
+the ranking order is applied in `supabase/functions/_shared/scoring.ts`. Students read the board from a precomputed snapshot
+(`get_leaderboard()`), rebuilt by the `leaderboard` / `submit` Edge Functions. The browser never sends or computes a score or a time.
 
 ## Points
-- Each question has `points` (1-10,000, set by the admin). A student earns them **once**, on their **first accepted** submission. Later accepted submissions change nothing.
-- A *round* is a challenge (Day 1-21). The leaderboard can show **Overall** or any single round.
-
-## Penalty (lower is better)
-For every solved question: `minutes from the challenge's start to the first accepted submission` (rounded down, never negative) `+ P x (penalised attempts before that acceptance)`, summed over solved questions. `P` = "penalty per wrong attempt" in Event control (default 10).
-- Challenge start = when the admin unlocked it, else its scheduled release time, else the event start, else its creation time.
+- Each question has `points` (set by the admin). A student earns them **once**, on their **first accepted** submission.
+- **Every wrong attempt before that accepted answer costs 5 points** (Event settings: "Points lost per wrong attempt"). A question never goes below **0**.
+  Example: a 100-point question solved after 3 wrong attempts scores 85. Solved after 20 or more wrong attempts scores 0 (still counts as solved).
 - **Penalised verdicts:** Wrong Answer, Runtime Error, Time Limit Exceeded.
-- **Not penalised:** Compilation Error, Judge Error (our fault, e.g. judge down), anything after the first acceptance, anything submitted after the challenge closed.
-- Unsolved questions never add penalty (so trying a hard question can't hurt you).
+- **Not penalised:** Compilation Error, Judge Error (our fault, e.g. judge down), anything after the first acceptance, anything after the challenge closed.
+- Unsolved questions never lose points (trying a hard question cannot hurt you).
+- Changing the point penalty applies to answers accepted from then on; press **Monitoring -> Recompute scores** to re-score earlier ones.
 
-## Ranking
-1. More points first. 2. Then lower total penalty. 3. Then the earlier *last* acceptance.
-Entries equal on all three share a rank (1, 2, 2, 4). Display order among exact ties is by name then id, so it never flickers.
-Only active students with at least one scoring solve are ranked. Disabled accounts disappear from the board.
+## Time
+Two server-recorded times per solved question (the browser clock is never used):
+- **Elapsed:** from the question's release (its challenge's unlock: the earlier of a manual unlock and the scheduled time) to the first accepted answer.
+- **Solve time:** from the first time the student opened the question to the first accepted answer. If a student never opened it through the site,
+  solve time equals elapsed, so skipping the timer cannot help.
+- Locking a challenge forgets its old manual unlock time, so a later re-schedule is measured from the new release.
 
-Worked example (P = 10): Asha solves Q1 (100 pts) 12 min after the round opened with 1 earlier Wrong Answer -> penalty 22. Ben solves Q1 in 5 min with no mistakes -> penalty 5. Both have 100 points; Ben ranks above Asha.
+## Ranking (best first)
+1. More points.
+2. Less total elapsed time.
+3. Less total solve time.
+4. Fewer wrong attempts.
+5. Earlier last accepted answer.
+
+Only entries equal on all five share a rank (1, 2, 2, 4); display order among exact ties is by name then id. Anyone with at least one solved
+question is ranked (even at 0 points). Disabled accounts disappear from the board.
+
+Worked example (100-point question): Asha solves it after 3 wrong attempts -> 85 points. Ben solves it first try -> 100 points. Ben ranks above Asha.
+If both had 100 points, less elapsed time wins; then less solve time; then fewer wrong attempts; then the earlier last accepted answer.
+
+## Limits per student (reset at 00:00 IST; admins are exempt; judge faults do not count)
+- 40 runs and 25 submissions per day (Event settings). A question has at most 15 test cases. Source code is at most 32 KB.
+- 3 s between runs, 10 s between submissions.
 
 ## Deadlines and pauses (enforced in the database for Run and Submit)
-In order: account disabled -> challenge not released -> challenge closed (`closes_at`) -> event not started / ended -> submissions paused. Admins are exempt (they can test any time). Students can still *read* a closed challenge.
+In order: account disabled -> challenge not released -> challenge closed (`closes_at`) -> event not started / ended -> submissions paused. Admins are exempt.
 
 ## Things to know
-- **Changing a question's points after students have solved it:** existing results keep the points they earned. Run **Monitoring -> Recompute scores** to rebuild everything from the submissions table.
-- **Changing the penalty minutes** takes effect immediately (the leaderboard is cached for ~10 s).
+- **Changing a question's points after students have solved it:** existing results keep the points they earned; use **Recompute scores** to rebuild.
 - **Re-judging** submissions is not supported.
-- Time uses the server timestamp recorded when the submission was accepted into the queue, never the browser clock.
-- Duplicate protection: 10 s cooldown per student; a judge fault does not consume the cooldown, so a student can retry immediately.
-- The leaderboard shows names and departments to all active students. Hide it from students with "Students can see the leaderboard" in Event control.
+- The leaderboard shows names and departments to all active students (never roll numbers, emails or ids). Hide it with "Students can see the leaderboard".
+- The overall board refreshes within about 30 s of a new accepted answer; the page re-reads it every 3 minutes (or press Refresh).

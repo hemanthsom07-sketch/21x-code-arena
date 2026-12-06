@@ -20,7 +20,7 @@ if (users > 200 && !process.argv.includes('--i-know')) { console.error('Refusing
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 async function login(a: { roll: string; password: string }): Promise<string | null> {
-  const email = a.roll.includes('@') ? a.roll : `${a.roll.toLowerCase()}@students.acm-event.local`
+  const email = a.roll   // test accounts are signed in by EMAIL + password (real students use emailed codes; use scripts/capacity-rehearsal.ts to create test users)
   try {
     const r = await fetch(`${url}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: anon, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: a.password }) })
     return r.ok ? (await r.json()).access_token : null

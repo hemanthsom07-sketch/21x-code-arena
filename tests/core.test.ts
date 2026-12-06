@@ -65,15 +65,21 @@ test('not configured -> clear setup reply, nothing executed or recorded', async 
   assert.equal((await handleRun({ adapter: null, db: f.db }, 'u1', { question_id: '11111111-1111-4111-8111-111111111111', language: 'c', source: C_OK })).body.code, 'not_configured')
 })
 test('database gate errors map to friendly replies', async () => {
-  for (const [code, msg] of [['cooldown', 'wait'], ['locked', 'locked'], ['language_not_allowed', 'language'], ['too_large', 'large']]) {
+  for (const [code, msg] of [['cooldown', 'wait'], ['locked', 'locked'], ['language_not_allowed', 'language'], ['too_large', 'large'], ['daily_limit', 'limit']]) {
     const f = fakeDb({ beginSubmission: async () => { throw new Error(code) } })
     const r = await submit(deps(f), 'c', C_OK)
     assert.equal(r.body.code, code); assert.match(String(r.body.message), new RegExp(msg, 'i'))
   }
 })
 test('validation: bad language, oversize source', async () => {
-  assert.equal((await submit(deps(), 'java', 'x')).body.code, 'bad_request')
-  assert.equal((await submit(deps(), 'c', 'x'.repeat(65537))).body.code, 'too_large')
+  assert.equal((await submit(deps(), 'ruby', 'x')).body.code, 'bad_request')
+  assert.equal((await submit(deps(), 'c', 'x'.repeat(32769))).body.code, 'too_large')   // 32 KB cap (migration 0006)
+})
+test('run: daily cap reached -> friendly daily_limit reply (no judge call)', async () => {
+  const f = fakeDb(); f.db.touchRun = async () => { throw new Error('daily_limit') }
+  let ran = false; const d: Deps = { adapter: { runBatch: async () => { ran = true; return [] } }, db: f.db }
+  const r = await handleRun(d, 'u1', { question_id: '11111111-1111-4111-8111-111111111111', language: 'python', source: 'x', stdin: '' })
+  assert.equal(r.body.code, 'daily_limit'); assert.match(String(r.body.message), /midnight IST/); assert.equal(ran, false)
 })
 test('no test cases -> recorded as judge error, no fake pass', async () => {
   const d = deps(fakeDb({ tests: [] })); const r = await submit(d, 'c', C_OK)

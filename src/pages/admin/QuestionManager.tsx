@@ -34,6 +34,11 @@ export default function QuestionManager() {
       : await supabase.from('questions').insert({ ...row, challenge_id: cid })
     if (error) setMsg(error.message); else { setForm(null); load() }
   }
+  async function bulkLang(language: string, enabled: boolean) {
+    if (!confirm(`${enabled ? 'Enable' : 'Disable'} ${language === 'cpp' ? 'C++' : 'Java'} on ALL questions in every challenge?`)) return
+    const { data, error } = await supabase.rpc('admin_set_language', { p_language: language, p_enabled: enabled })
+    if (error) setMsg(error.message); else { setMsg(`${enabled ? 'Enabled' : 'Disabled'} ${language === 'cpp' ? 'C++' : 'Java'} on ${data} question(s).`); load() }
+  }
   async function del(q: Q) {
     if (!confirm(`Delete "${q.title}" and all its test cases?`)) return
     const { error } = await supabase.from('questions').delete().eq('id', q.id)
@@ -56,6 +61,8 @@ export default function QuestionManager() {
     {msg && <p className="mt-2 text-sm text-amber-300">{msg}</p>}
     <div className="mt-4 flex flex-wrap gap-3">
       <button className="btn-primary" onClick={() => setForm({ ...blank })}>New question</button>
+      <span className="ml-3 text-xs text-slate-400">All questions:</span>
+      {(['cpp', 'java'] as const).map(l => <span key={l} className="ml-2 inline-flex gap-1"><button className="btn-ghost" onClick={() => bulkLang(l, true)}>Enable {l === 'cpp' ? 'C++' : 'Java'}</button><button className="btn-ghost" onClick={() => bulkLang(l, false)}>Disable</button></span>)}
       <label className="btn-ghost cursor-pointer">Import CSV / JSON
         <input type="file" accept=".csv,.json" className="hidden" onChange={e => pickFile(e.target.files?.[0])} /></label>
     </div>
@@ -77,7 +84,7 @@ export default function QuestionManager() {
           <option>easy</option><option>medium</option><option>hard</option></select>
         <label>Points <input className="input inline w-24" type="number" min={1} value={form.points} onChange={e => set('points', +e.target.value)} /></label>
         <label>Time ms <input className="input inline w-24" type="number" min={100} max={10000} value={form.time_limit_ms} onChange={e => set('time_limit_ms', +e.target.value)} /></label>
-        {['c', 'python'].map(l => <label key={l}><input type="checkbox" checked={form.languages.includes(l)} onChange={() => toggleLang(l)} /> {l}</label>)}</div>
+        {(['c', 'cpp', 'java', 'python'] as const).map(l => <label key={l}><input type="checkbox" checked={form.languages.includes(l)} onChange={() => toggleLang(l)} /> {l === 'cpp' ? 'C++' : l === 'java' ? 'Java' : l === 'c' ? 'C' : 'Python'}</label>)}</div>
       <div className="flex gap-2"><button className="btn-primary">{form.id ? 'Save changes' : 'Create question'}</button>
         <button type="button" className="btn-ghost" onClick={() => setForm(null)}>Cancel</button></div></form>}
 
@@ -104,6 +111,7 @@ function TestCases({ qid }: { qid: string }) {
   async function add(e: FormEvent) {
     e.preventDefault(); setMsg(null)
     const errs = validateTestCase(input, out); if (errs.length) return setMsg(errs.join(' '))
+    if ((rows?.length ?? 0) >= 15) return setMsg('A question can have at most 15 test cases.')
     const { error } = await supabase.from('test_cases').insert({ question_id: qid, input, expected_output: out, is_hidden: hidden, position: rows?.length ?? 0 })
     if (error) setMsg(error.message); else { setInput(''); setOut(''); load() }
   }

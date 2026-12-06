@@ -22,15 +22,16 @@ export function parseCsv(text: string): string[][] {
 }
 
 const DIFF = ['easy', 'medium', 'hard']
-const LANG = ['c', 'python']
+const LANG = ['c', 'cpp', 'java', 'python']
 
 function validate(q: ImportQuestion, label: string, errors: string[]) {
   if (!q.title || q.title.length < 3) errors.push(`${label}: title is required (min 3 chars)`)
   if (!q.statement) errors.push(`${label}: statement is required`)
   if (!DIFF.includes(q.difficulty)) errors.push(`${label}: difficulty must be easy, medium or hard`)
   if (!Number.isInteger(q.points) || q.points <= 0) errors.push(`${label}: points must be a positive integer`)
-  if (!q.languages.length || q.languages.some(l => !LANG.includes(l))) errors.push(`${label}: languages must be c and/or python`)
+  if (!q.languages.length || q.languages.some(l => !LANG.includes(l))) errors.push(`${label}: languages must be from: c, cpp, java, python`)
   if (!q.test_cases.length) errors.push(`${label}: at least one test case is required`)
+  if (q.test_cases.length > 15) errors.push(`${label}: at most 15 test cases are allowed (found ${q.test_cases.length})`)
   q.test_cases.forEach((t, i) => { if (t.expected_output === '' ) errors.push(`${label}: test case ${i + 1} has empty expected_output`) })
 }
 

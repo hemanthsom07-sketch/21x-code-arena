@@ -22,7 +22,6 @@ async function allRoster(cols: string): Promise<Record<string, unknown>[]> {
 export default function AdminParticipants() {
   const [rows, setRows] = useState<R[] | null>(null); const [total, setTotal] = useState(0); const [page, setPage] = useState(0)
   const [search, setSearch] = useState(''); const [status, setStatus] = useState(''); const [msg, setMsg] = useState<string | null>(null)
-  const [codes, setCodes] = useState<{ roll_number: string; full_name: string; email: string; code: string }[] | null>(null)
   const [sel, setSel] = useState<R | null>(null)
 
   const load = useCallback(async () => {
@@ -41,15 +40,34 @@ export default function AdminParticipants() {
     const { error } = await supabase.rpc('set_participant_active', { p_user: r.user_id, p_active: enable })
     if (error) setMsg(error.message); else { setMsg(null); load() }
   }
-  async function genCodes(ids: string[] | null, label: string) {
-    if (!confirm(`Generate new one-time activation codes for ${label}? Any unused code they already have stops working. The codes are shown ONCE.`)) return
-    const { data, error } = await supabase.rpc('generate_activation_codes', { p_roster_ids: ids })
-    if (error) return setMsg(error.message)
-    const list = (data ?? []) as { roll_number: string; full_name: string; email: string; code: string }[]
-    if (!list.length) return setMsg('No pending participants to generate codes for.')
-    setMsg(null); setCodes(list)
-    downloadCsv(`activation-codes-${stamp()}.csv`, toCsv(['roll_number', 'full_name', 'email', 'activation_code'], list.map(c => ({ ...c, activation_code: `${c.code.slice(0, 5)}-${c.code.slice(5)}` }))))
-    load()
+  const activate = async (r: R) => {
+  if (!confirm(`Activate ${r.full_name} (${r.roll_number})?`)) return
+
+  setMsg(null)
+
+  const { data, error } = await supabase.functions.invoke('activate', {
+    body: { roster_id: r.id },
+  })
+
+  if (error) {
+    setMsg(error.message)
+    return
+  }
+
+  if (!data?.ok) {
+    setMsg(data?.message ?? 'Activation failed.')
+    return
+  }
+
+  setMsg(`${r.full_name} activated successfully.`)
+  await load()
+}
+  async function fixEmail(r: R) {
+    const next = prompt(`New email for ${r.full_name} (${r.roll_number}).\nOnly possible before the student has signed in for the first time.`, r.email)
+    if (!next || next.trim().toLowerCase() === r.email.toLowerCase()) return
+    const { error } = await supabase.rpc('admin_set_roster_email', { p_roster: r.id, p_email: next })
+    if (error) setMsg(/already_signed_in/.test(error.message) ? 'That student has already signed in, so the email can no longer be changed here.' : /duplicate_email/.test(error.message) ? 'Another participant already uses that email.' : /invalid_email/.test(error.message) ? 'That is not a valid email address.' : error.message)
+    else { setMsg(null); load() }
   }
   async function exportAll() {
     try { const all = await allRoster('roll_number, full_name, email, department, year, status, activated_at')
@@ -59,24 +77,26 @@ export default function AdminParticipants() {
 
   return <>
     <h1 className="font-display text-2xl font-bold">Participants</h1>
-    <p className="text-sm text-slate-400">Import a CSV, give each student a one-time activation code, and they set their own password at <code>/activate</code>. Passwords are never in the CSV.</p>
+    <p className="text-sm text-slate-400">Import the roster CSV (roll number, name, email). Students sign in with a one-time code emailed to the address on this list, so no passwords or activation codes are involved. Fix a wrong email here before the student's first sign-in.</p>
     {msg && <div className="mt-3"><ErrorNote msg={msg} /></div>}
-    {codes && <div className="card mt-3"><InfoNote>Activation codes for {codes.length} participant(s) were downloaded as a CSV. They are not stored in readable form and cannot be shown again; keep the file safe and delete it after distributing.</InfoNote>
-      <button className="btn-ghost mt-2" onClick={() => setCodes(null)}>Dismiss</button></div>}
 
     <ImportPanel onDone={() => { setPage(0); load() }} />
 
     <div className="mt-6 flex flex-wrap items-center gap-2">
       <input className="input max-w-xs" placeholder="Search roll no., name or email" value={search} onChange={e => { setPage(0); setSearch(e.target.value) }} aria-label="Search participants" />
-      <select className="input w-auto" value={status} onChange={e => { setPage(0); setStatus(e.target.value) }} aria-label="Status"><option value="">All statuses</option><option value="pending">Pending activation</option><option value="active">Active</option><option value="disabled">Disabled</option></select>
-      <button className="btn-ghost" onClick={exportAll}>Export CSV</button>
-      <button className="btn-ghost" onClick={() => genCodes(null, 'ALL pending participants')}>Generate codes for all pending</button></div>
+      <select className="input w-auto" value={status} onChange={e => { setPage(0); setStatus(e.target.value) }} aria-label="Status"><option value="">All statuses</option><option value="pending">Not signed in yet</option><option value="active">Active</option><option value="disabled">Disabled</option></select>
+      <button className="btn-ghost" onClick={exportAll}>Export CSV</button></div>
 
     {!rows ? <div className="mt-3"><Loading /></div> : rows.length === 0 ? <div className="mt-3"><Empty>No participants match. Import a CSV above.</Empty></div> : <>
       <div className="card mt-3 overflow-x-auto p-0"><table className="w-full text-left text-sm"><thead className="text-xs uppercase text-slate-400"><tr><th className="p-3">Roll no.</th><th>Name</th><th>Dept</th><th>Status</th><th className="p-3 text-right">Actions</th></tr></thead>
         <tbody>{rows.map(r => <tr key={r.id} className="border-t border-white/5"><td className="p-3 font-mono">{r.roll_number}</td><td>{r.full_name}</td><td className="text-slate-400">{r.department ?? '—'}{r.year ? ` · ${r.year}` : ''}</td>
           <td className={STATUS_STYLE[r.status]}>{r.status}</td><td className="p-3 text-right whitespace-nowrap"><button className="btn-ghost mr-1 text-xs" onClick={() => setSel(r)}>Details</button>
-            {r.status === 'pending' && <button className="btn-ghost mr-1 text-xs" onClick={() => genCodes([r.id], r.roll_number)}>New code</button>}
+            {!r.user_id && <>
+  <button className="btn-ghost mr-1 text-xs" onClick={() => fixEmail(r)}>Fix email</button>
+  {r.status === 'pending' && (
+    <button className="btn-primary mr-1 text-xs" onClick={() => activate(r)}>Activate</button>
+  )}
+</>}
             {r.user_id && <button className="btn-ghost text-xs" onClick={() => toggle(r)}>{r.status === 'disabled' ? 'Enable' : 'Disable'}</button>}</td></tr>)}</tbody></table></div>
       <Pager page={page} pageSize={PAGE} total={total} onPage={setPage} /></>}
     {sel && <div className="card mt-4"><div className="flex justify-between"><h2 className="font-display font-bold">{sel.full_name}</h2><button className="btn-ghost text-xs" onClick={() => setSel(null)}>Close</button></div>

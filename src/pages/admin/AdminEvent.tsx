@@ -4,7 +4,7 @@ import { useAuth } from '../../lib/auth'
 import { validateAnnouncement, validateEvent } from '../../lib/validation'
 import { Empty, ErrorNote, InfoNote, Loading, fmt, fromLocalInput, toLocalInput } from '../../components/ui'
 
-interface Cfg { name: string; starts_at: string; ends_at: string; submissions_open: boolean; wrong_penalty_minutes: number; leaderboard_public: boolean; rules: string }
+interface Cfg { name: string; starts_at: string; ends_at: string; submissions_open: boolean; wrong_penalty_points: number; daily_run_cap: number; daily_submit_cap: number; require_admin_mfa: boolean; leaderboard_public: boolean; rules: string }
 interface Ann { id: string; title: string; body: string; pinned: boolean; published: boolean; created_at: string }
 
 export default function AdminEvent() {
@@ -24,7 +24,7 @@ export default function AdminEvent() {
   async function saveCfg(e: FormEvent) {
     e.preventDefault(); if (!cfg) return; setMsg(null); setOk(null)
     const row = { name: cfg.name.trim(), starts_at: fromLocalInput(cfg.starts_at), ends_at: fromLocalInput(cfg.ends_at), submissions_open: cfg.submissions_open,
-      wrong_penalty_minutes: cfg.wrong_penalty_minutes, leaderboard_public: cfg.leaderboard_public, rules: cfg.rules }
+      wrong_penalty_points: cfg.wrong_penalty_points, daily_run_cap: cfg.daily_run_cap, daily_submit_cap: cfg.daily_submit_cap, require_admin_mfa: cfg.require_admin_mfa, leaderboard_public: cfg.leaderboard_public, rules: cfg.rules }
     const errs = validateEvent(row); if (errs.length) return setMsg(errs.join(' '))
     if (saved !== null && row.submissions_open !== saved && !confirm(row.submissions_open ? 'Resume submissions for all students?' : 'PAUSE submissions for all students now?')) return
     const { error } = await supabase.from('event_config').update({ ...row, updated_at: new Date().toISOString(), updated_by: profile?.id }).eq('id', 1)
@@ -46,12 +46,15 @@ export default function AdminEvent() {
       <label className="text-xs text-slate-400 sm:col-span-2">Event name<input className="input mt-1" value={cfg.name} maxLength={120} onChange={e => setCfg({ ...cfg, name: e.target.value })} /></label>
       <label className="text-xs text-slate-400">Starts<input className="input mt-1" type="datetime-local" value={cfg.starts_at} onChange={e => setCfg({ ...cfg, starts_at: e.target.value })} /></label>
       <label className="text-xs text-slate-400">Ends<input className="input mt-1" type="datetime-local" value={cfg.ends_at} onChange={e => setCfg({ ...cfg, ends_at: e.target.value })} /></label>
-      <label className="text-xs text-slate-400">Penalty per wrong attempt (minutes)<input className="input mt-1" type="number" min={0} max={600} value={cfg.wrong_penalty_minutes} onChange={e => setCfg({ ...cfg, wrong_penalty_minutes: +e.target.value })} /></label>
+      <label className="text-xs text-slate-400">Points lost per wrong attempt (never below 0 per question)<input className="input mt-1" type="number" min={0} max={1000} value={cfg.wrong_penalty_points} onChange={e => setCfg({ ...cfg, wrong_penalty_points: +e.target.value })} /></label>
+      <label className="text-xs text-slate-400">Runs per student per day (resets 00:00 IST)<input className="input mt-1" type="number" min={1} max={1000} value={cfg.daily_run_cap} onChange={e => setCfg({ ...cfg, daily_run_cap: +e.target.value })} /></label>
+      <label className="text-xs text-slate-400">Submissions per student per day (resets 00:00 IST)<input className="input mt-1" type="number" min={1} max={1000} value={cfg.daily_submit_cap} onChange={e => setCfg({ ...cfg, daily_submit_cap: +e.target.value })} /></label>
+      <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={!!cfg.require_admin_mfa} onChange={e => { if (!e.target.checked || confirm('Every administrator must already have set up an authenticator on the Security page, or they will lose admin access until they do. Turn this on?')) setCfg({ ...cfg, require_admin_mfa: e.target.checked }) }} /> Require MFA for administrators (admin data needs a code-verified session)</label>
       <div className="flex flex-col justify-end gap-2 text-sm">
         <label><input type="checkbox" checked={cfg.submissions_open} onChange={e => setCfg({ ...cfg, submissions_open: e.target.checked })} /> Submissions open (uncheck to pause everything)</label>
         <label><input type="checkbox" checked={cfg.leaderboard_public} onChange={e => setCfg({ ...cfg, leaderboard_public: e.target.checked })} /> Students can see the leaderboard</label></div>
-      <label className="text-xs text-slate-400 sm:col-span-2">Competition rules (shown to students)<textarea className="input mt-1" rows={5} value={cfg.rules} maxLength={4000} onChange={e => setCfg({ ...cfg, rules: e.target.value })} /></label>
-      <div className="sm:col-span-2"><InfoNote>Changing the penalty re-ranks the leaderboard immediately (within ~10 s). The event window and the pause switch apply to Run and Submit; the per-challenge closing time is set on the Challenges page.</InfoNote></div>
+      <label className="text-xs text-slate-400 sm:col-span-2">Competition rules (shown to students)<textarea className="input mt-1" rows={10} value={cfg.rules} maxLength={20000} onChange={e => setCfg({ ...cfg, rules: e.target.value })} /></label>
+      <div className="sm:col-span-2"><InfoNote>Changing the point penalty applies to answers accepted from now on; to re-score earlier answers press Recompute scores on the Monitor page. The event window and the pause switch apply to Run and Submit; the per-challenge closing time is set on the Challenges page.</InfoNote></div>
       <div className="flex items-center gap-3"><button className="btn-primary">Save settings</button>{ok && <span className="text-sm text-lime-300">{ok}</span>}</div></form>}
 
     <h2 className="mt-8 font-display text-lg font-bold">Announcements</h2>

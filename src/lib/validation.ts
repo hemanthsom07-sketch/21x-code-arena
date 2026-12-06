@@ -9,7 +9,7 @@ export function validateQuestion(q: QuestionInput): string[] {
   if (!Number.isInteger(q.points) || q.points < 1 || q.points > 10000) e.push('Points must be a whole number from 1 to 10,000.')
   if (!Number.isInteger(q.time_limit_ms) || q.time_limit_ms < 100 || q.time_limit_ms > 10000) e.push('Time limit must be 100-10,000 ms (the judge allows at most 10 s).')
   if (!Number.isInteger(q.memory_limit_kb) || q.memory_limit_kb < 16000 || q.memory_limit_kb > 512000) e.push('Memory limit must be 16,000-512,000 KB.')
-  if (!q.languages.length || q.languages.some(l => l !== 'c' && l !== 'python')) e.push('Select at least one language (C and/or Python).')
+  if (!q.languages.length || q.languages.some(l => !['c', 'cpp', 'java', 'python'].includes(l))) e.push('Select at least one language (C, C++, Java and/or Python).')
   return e
 }
 export function validateTestCase(input: string, expected: string): string[] {
@@ -29,12 +29,14 @@ export function validateChallenge(c: { day_number: number; title: string; unlock
   if (c.unlock_at && c.closes_at && Date.parse(c.closes_at) <= Date.parse(c.unlock_at)) e.push('Closing time must be after the release time.')
   return e
 }
-export function validateEvent(c: { name: string; starts_at: string | null; ends_at: string | null; wrong_penalty_minutes: number; rules: string }): string[] {
+export function validateEvent(c: { name: string; starts_at: string | null; ends_at: string | null; wrong_penalty_points: number; rules: string; daily_run_cap?: number; daily_submit_cap?: number }): string[] {
   const e: string[] = []
   if (!c.name.trim() || c.name.length > 120) e.push('Event name is required (120 characters max).')
   if (c.starts_at && c.ends_at && Date.parse(c.ends_at) <= Date.parse(c.starts_at)) e.push('The event must end after it starts.')
-  if (!Number.isInteger(c.wrong_penalty_minutes) || c.wrong_penalty_minutes < 0 || c.wrong_penalty_minutes > 600) e.push('Wrong-attempt penalty must be 0-600 minutes.')
-  if (c.rules.length > 4000) e.push('Rules text is too long (4,000 characters max).')
+  if (!Number.isInteger(c.wrong_penalty_points) || c.wrong_penalty_points < 0 || c.wrong_penalty_points > 1000) e.push('Wrong-attempt penalty must be 0-1000 points.')
+  if (c.rules.length > 20000) e.push('Rules text is too long (20,000 characters max).')
+  for (const [label, v] of [['Daily run limit', c.daily_run_cap], ['Daily submission limit', c.daily_submit_cap]] as const)
+    if (v !== undefined && (!Number.isInteger(v) || v < 1 || v > 1000)) e.push(`${label} must be a whole number from 1 to 1000.`)
   return e
 }
 export function validateAnnouncement(a: { title: string; body: string }): string[] {

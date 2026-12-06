@@ -81,7 +81,7 @@ test('CodeWorkspace wires the guards into Monaco and does not interfere with typ
   assert.match(cw, /onClick=\{run\}/); assert.match(cw, /onClick=\{submit\}/)
 })
 test('the guards are used ONLY by the code editor (statement and the rest of the app can still copy/paste)', () => {
-  for (const f of ['../src/pages/student/ChallengeViews.tsx', '../src/pages/admin/QuestionManager.tsx', '../src/pages/Activate.tsx', '../src/pages/Login.tsx', '../src/App.tsx'])
+  for (const f of ['../src/pages/student/ChallengeViews.tsx', '../src/pages/admin/QuestionManager.tsx', '../src/pages/Login.tsx', '../src/App.tsx'])
     assert.ok(!src(f).includes('editorGuards'), f)
   assert.ok(!/user-select|onCopy|onPaste|oncopy/.test(src('../src/pages/student/ChallengeViews.tsx')), 'statement has no copy/paste blocking')
 })

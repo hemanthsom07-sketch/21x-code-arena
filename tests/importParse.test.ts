@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { parseImport, parseCsv } from '../src/lib/importParse.ts'
 
 test('CSV: quoted commas/newlines, grouping rows into questions, per-row validation', () => {
-  const csv = 'title,statement,difficulty,points,languages,input,expected_output,is_hidden\n"Sum, two","Add a and b\nline2",easy,50,c|python,"1 2",3,false\n"Sum, two",,,,,"5 7",12,true\nBad,stmt,extreme,0,java,,,true\n'
+  const csv = 'title,statement,difficulty,points,languages,input,expected_output,is_hidden\n"Sum, two","Add a and b\nline2",easy,50,c|python,"1 2",3,false\n"Sum, two",,,,,"5 7",12,true\nBad,stmt,extreme,0,ruby,,,true\n'
   const r = parseImport('x.csv', csv)
   assert.equal(r.questions.length, 2); assert.equal(r.questions[0].title, 'Sum, two'); assert.equal(r.questions[0].statement, 'Add a and b\nline2')
   assert.equal(r.questions[0].test_cases.length, 2); assert.equal(r.questions[0].test_cases[0].is_hidden, false); assert.equal(r.questions[0].test_cases[1].is_hidden, true)

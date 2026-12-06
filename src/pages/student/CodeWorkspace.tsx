@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { OnMount } from '@monaco-editor/react'
 import { supabase } from '../../lib/supabase'
 import { runCode, submitCode } from '../../lib/execApi'
-import { STARTERS, LANG_LABEL, type Lang } from '../../lib/starters'
+import { STARTERS, LANG_LABEL, isLang, type Lang } from '../../lib/starters'
 import { blockedMessage, installPasteDropGuards, pasteVerdict, type BlockReason } from '../../lib/editorGuards'
 import { isSetupProblem, verdictColor, verdictLabel, type ExecFail, type RunOk, type SubmitOk } from '../../lib/verdicts'
 
@@ -15,7 +15,7 @@ const store = {
 interface Row { id: string; created_at: string; language: string; verdict: string | null; passed: number | null; total: number | null; time_ms: number | null }
 
 export default function CodeWorkspace({ questionId, languages }: { questionId: string; languages: string[] }) {
-  const langs = languages.filter((l): l is Lang => l === 'c' || l === 'python')
+  const langs = languages.filter(isLang)
   const [language, setLanguage] = useState<Lang>(() => { const s = store.get(`21x:lang:${questionId}`); return (langs.find(l => l === s) ?? langs[0]) as Lang })
   const [code, setCode] = useState(() => store.get(`21x:code:${questionId}:${language}`) ?? STARTERS[language])
   const [tab, setTab] = useState<'results' | 'input' | 'history'>('results')

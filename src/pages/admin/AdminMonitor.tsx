@@ -12,6 +12,32 @@ interface Ev { id: number; at: string; kind: string; user_id: string | null; cod
 const PAGE = 25, VERDICTS = ['accepted', 'wrong_answer', 'compilation_error', 'runtime_error', 'time_limit_exceeded', 'internal_error', 'pending']
 const REFRESH_MS = 15_000
 
+const FREE_DB_BYTES = 500 * 1024 * 1024   // Supabase free plan database allowance
+
+/** Free-plan health: database size against the 500 MB allowance, plus the two safe clean-up actions. (Egress and function calls are not visible
+ *  from SQL: check Supabase -> Settings -> Usage at least three times a day during the event.) */
+function FreePlanCard() {
+  const [size, setSize] = useState<number | null>(null); const [out, setOut] = useState<string | null>(null); const [busy, setBusy] = useState(false)
+  const load = useCallback(async () => { const { data, error } = await supabase.rpc('admin_db_size'); if (!error) setSize(Number(data)) }, [])
+  useEffect(() => { load() }, [load])
+  async function compact() {
+    if (!confirm('Drop the stored per-test detail of OLD, superseded, non-accepted submissions (older than 48 h)? Code, verdicts and scores are kept.')) return
+    setBusy(true); const { data, error } = await supabase.rpc('admin_compact_submissions', { p_hours: 48 }); setBusy(false)
+    setOut(error ? error.message : `Compacted ${data} submission(s).`); load()
+  }
+  async function tidy() {
+    setBusy(true); const { data, error } = await supabase.rpc('admin_housekeeping'); setBusy(false)
+    setOut(error ? error.message : `Removed ${(data as { rate_limits_deleted: number }).rate_limits_deleted} old counters and ${(data as { judge_events_deleted: number }).judge_events_deleted} old judge events.`); load()
+  }
+  const pct = size === null ? null : Math.round((size / FREE_DB_BYTES) * 100)
+  return <div className="card mt-4"><div className="flex flex-wrap items-center justify-between gap-2">
+    <div><div className="text-xs uppercase tracking-wide text-slate-400">Free-plan database</div>
+      <div className="font-display text-xl font-bold">{size === null ? '—' : `${(size / 1048576).toFixed(0)} MB of 500 MB (${pct}%)`}</div>
+      {pct !== null && pct >= 70 && <div className="text-xs text-amber-300">{pct >= 85 ? 'Almost full: compact now.' : 'Getting full: consider compacting.'}</div>}</div>
+    <div className="flex gap-2"><button className="btn-ghost" disabled={busy} onClick={compact}>Compact old results</button><button className="btn-ghost" disabled={busy} onClick={tidy}>Tidy counters</button></div></div>
+    {out && <p className="mt-2 text-xs text-slate-300">{out}</p>}</div>
+}
+
 export default function AdminMonitor() {
   const [ov, setOv] = useState<Ov | null>(null); const [qs, setQs] = useState<QS[] | null>(null); const [evs, setEvs] = useState<Ev[] | null>(null)
   const [msg, setMsg] = useState<string | null>(null); const [info, setInfo] = useState<string | null>(null)
@@ -68,6 +94,7 @@ export default function AdminMonitor() {
   const qsFiltered = (qs ?? []).filter(q => !f.challenge || chs.find(c => c.id === f.challenge)?.day_number === q.day_number)
 
   return <>
+    <FreePlanCard />
     <h1 className="font-display text-2xl font-bold">Monitoring</h1>
     <p className="text-sm text-slate-400">Auto-refreshes every 15 s while this tab is visible.</p>
     {msg && <div className="mt-3"><ErrorNote msg={msg} /></div>}{info && <div className="mt-3"><InfoNote>{info}</InfoNote></div>}

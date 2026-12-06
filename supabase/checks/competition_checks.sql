@@ -1,4 +1,4 @@
--- Self-check for migrations 0001-0005. NOT executed by me (no Postgres in my environment): run it yourself.
+-- Self-check for migrations 0001-0007 (run security_checks.sql and scoring_checks.sql as well). NOT executed by me (no Postgres in my environment): run it yourself.
 -- Paste into the Supabase SQL editor and run. Everything happens in ONE transaction that is ROLLED BACK at the end, so no data is left behind.
 -- Expected: a final notice "ALL CHECKS PASSED". Any failure raises "CHECK FAILED: ..." naming the broken rule.
 -- Run it on a development project first. It temporarily edits event_config/challenges inside the transaction only.
@@ -53,7 +53,7 @@ begin
   perform pg_temp.judged(s1, q, 'wrong_answer', t0 + interval '7 min');               -- after acceptance: ignored
   select * into r from public.question_results where user_id = s1 and question_id = q;
   perform pg_temp.expect(r.first_accepted_at = t0 + interval '5 min', 'first accepted time is the FIRST acceptance');
-  perform pg_temp.expect(r.points_awarded = 100, 'points awarded once');
+  perform pg_temp.expect(r.points_awarded = 90, 'points awarded once: 100 minus 5 x 2 wrong attempts (got ' || r.points_awarded || ')');
   perform pg_temp.expect(r.wrong_count = 2, 'only wrong_answer + time_limit before acceptance are penalised (got ' || r.wrong_count || ')');
   perform pg_temp.judged(s2, q, 'compilation_error', t0 + interval '1 min'); perform pg_temp.judged(s2, q, 'internal_error', t0 + interval '2 min');
   select count(*) into n from public.question_results where user_id = s2; perform pg_temp.expect(n = 0, 'compile errors and judge faults create no scoring facts');
@@ -61,7 +61,7 @@ begin
   select * into r from public.question_results where user_id = s2 and question_id = q;
   perform pg_temp.expect(r.first_accepted_at is null and r.wrong_count = 1 and r.points_awarded = 0, 'unsolved attempts do not score');
   select * into r from public.standings_facts(null) where user_id = s1;
-  perform pg_temp.expect(r.solved = 1 and r.points = 100 and r.wrong_count = 2, 'standings_facts aggregates the solver');
+  perform pg_temp.expect(r.solved = 1 and r.points = 90 and r.wrong_count = 2, 'standings_facts aggregates the solver');
   select count(*) into n from public.standings_facts(null) where user_id = s2; perform pg_temp.expect(n = 0, 'non-solvers are not ranked');
 
   -- recompute_results must reproduce the trigger's facts exactly
@@ -114,7 +114,8 @@ begin
   select count(*) into c_q_open from public.questions where id = q;
   select count(*) into c_q_locked from public.questions where id = q2;
   select count(*) into c_ann from public.announcements;
-  update public.profiles set role = 'admin' where id = s1; get diagnostics c_role = row_count;
+  begin update public.profiles set role = 'admin' where id = s1; get diagnostics c_role = row_count;
+  exception when insufficient_privilege then c_role := 0; end;   -- since migration 0006 students have no UPDATE privilege on profiles at all
   update public.event_config set submissions_open = false; get diagnostics c_cfg = row_count;
   begin insert into public.submissions (user_id, question_id, language, code) values (s1, q, 'c', 'x');
   exception when insufficient_privilege then blocked_insert := true; end;

@@ -29,7 +29,7 @@ test('question validation matches the database limits', () => {
   assert.deepEqual(validateQuestion(ok), [])
   assert.ok(validateQuestion({ ...ok, points: 0 }).length); assert.ok(validateQuestion({ ...ok, points: 10001 }).length); assert.ok(validateQuestion({ ...ok, points: 1.5 }).length)
   assert.ok(validateQuestion({ ...ok, time_limit_ms: 99 }).length); assert.ok(validateQuestion({ ...ok, time_limit_ms: 10001 }).length)
-  assert.ok(validateQuestion({ ...ok, memory_limit_kb: 1000 }).length); assert.ok(validateQuestion({ ...ok, languages: [] }).length); assert.ok(validateQuestion({ ...ok, languages: ['java'] }).length)
+  assert.ok(validateQuestion({ ...ok, memory_limit_kb: 1000 }).length); assert.ok(validateQuestion({ ...ok, languages: [] }).length); assert.ok(validateQuestion({ ...ok, languages: ['ruby'] }).length); assert.deepEqual(validateQuestion({ ...ok, languages: ['c', 'cpp', 'java', 'python'] }), [])
   assert.ok(validateQuestion({ ...ok, title: 'ab' }).length); assert.ok(validateQuestion({ ...ok, statement: '  ' }).length); assert.ok(validateQuestion({ ...ok, difficulty: 'x' }).length)
   assert.equal(validateQuestion({ ...ok, points: 10000, time_limit_ms: 10000, memory_limit_kb: 512000 }).length, 0)
 })
@@ -44,8 +44,9 @@ test('challenge scheduling validation: close must follow release; day 1-21', () 
   assert.ok(validateChallenge({ ...base, day_number: 22 }).length); assert.ok(validateChallenge({ ...base, day_number: 0 }).length); assert.ok(validateChallenge({ ...base, unlock_at: 'garbage' }).length)
 })
 test('event + announcement validation', () => {
-  const e = { name: '21X', starts_at: iso(0), ends_at: iso(60), wrong_penalty_minutes: 10, rules: '' }
-  assert.deepEqual(validateEvent(e), []); assert.ok(validateEvent({ ...e, ends_at: iso(0) }).length); assert.ok(validateEvent({ ...e, wrong_penalty_minutes: -1 }).length)
-  assert.ok(validateEvent({ ...e, wrong_penalty_minutes: 601 }).length); assert.ok(validateEvent({ ...e, name: ' ' }).length); assert.ok(validateEvent({ ...e, rules: 'x'.repeat(4001) }).length)
+  const e = { name: '21X', starts_at: iso(0), ends_at: iso(60), wrong_penalty_points: 5, rules: '' }
+  assert.deepEqual(validateEvent(e), []); assert.ok(validateEvent({ ...e, ends_at: iso(0) }).length); assert.ok(validateEvent({ ...e, wrong_penalty_points: -1 }).length)
+  assert.deepEqual(validateEvent({ ...e, daily_run_cap: 40, daily_submit_cap: 25 }), []); assert.ok(validateEvent({ ...e, daily_run_cap: 0 }).length); assert.ok(validateEvent({ ...e, daily_submit_cap: 1001 }).length); assert.ok(validateEvent({ ...e, daily_run_cap: 2.5 }).length)
+  assert.ok(validateEvent({ ...e, wrong_penalty_points: 1001 }).length); assert.ok(validateEvent({ ...e, name: ' ' }).length); assert.ok(validateEvent({ ...e, rules: 'x'.repeat(20001) }).length)
   assert.deepEqual(validateAnnouncement({ title: 'Hi', body: '' }), []); assert.ok(validateAnnouncement({ title: '', body: '' }).length); assert.ok(validateAnnouncement({ title: 'a', body: 'x'.repeat(2001) }).length)
 })

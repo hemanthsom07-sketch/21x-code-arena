@@ -43,6 +43,8 @@ export function QuestionPage() {
   const { id } = useParams()
   const [q, setQ] = useState<any | null | undefined>(undefined)
   useEffect(() => { supabase.from('questions').select('*').eq('id', id!).maybeSingle().then(({ data, error }) => setQ(error ? null : data)) }, [id])
+  // Per-student timer: the server records the FIRST time this student opens the question (idempotent; the client cannot set the time).
+  useEffect(() => { if (id) void supabase.rpc('start_question', { p_question: id }).then(() => undefined, () => undefined) }, [id])
   if (q === undefined) return <p className="text-slate-400">Loading…</p>
   if (q === null) return <p className="card">This question isn't available. It may be locked or may not exist.</p>
   // Statement is rendered as plain text (never as HTML) to avoid script injection.

@@ -9,12 +9,12 @@ function mockFetch(handler: (url: string, init: RequestInit) => any) {
   const f = (async (url: string, init: RequestInit) => { calls.push({ url, init }); const r = handler(url, init); return { ok: r.ok ?? true, status: r.status ?? 200, json: async () => r.body } }) as unknown as typeof fetch
   return { f, calls }
 }
-const cfg = (f: typeof fetch) => ({ baseUrl: 'https://j0.test', headers: { 'X-Auth-Token': 'SECRET' }, langIds: { c: 50, python: 71 }, pollIntervalMs: 1, timeoutMs: 500, fetchImpl: f })
+const cfg = (f: typeof fetch) => ({ baseUrl: 'https://j0.test', headers: { 'X-Auth-Token': 'SECRET' }, langIds: { c: 50, cpp: 54, java: 62, python: 71 }, pollIntervalMs: 1, timeoutMs: 500, fetchImpl: f })
 
 test('config: unset => null (setup message); headers JSON; bad JSON throws', () => {
   assert.equal(judge0ConfigFromEnv(() => undefined), null)
   const c = judge0ConfigFromEnv(k => ({ JUDGE0_URL: 'https://x.io/', JUDGE0_HEADERS: '{"X-Auth-Token":"t"}' } as any)[k])!
-  assert.equal(c.baseUrl, 'https://x.io'); assert.equal(c.headers['X-Auth-Token'], 't'); assert.deepEqual(c.langIds, { c: 50, python: 71 })
+  assert.equal(c.baseUrl, 'https://x.io'); assert.equal(c.headers['X-Auth-Token'], 't'); assert.deepEqual(c.langIds, { c: 50, cpp: 54, java: 62, python: 71 })
   assert.throws(() => judge0ConfigFromEnv(k => ({ JUDGE0_URL: 'https://x', JUDGE0_HEADERS: '{bad' } as any)[k]))
 })
 test('sends base64 payload + auth headers, polls until done, maps statuses', async () => {

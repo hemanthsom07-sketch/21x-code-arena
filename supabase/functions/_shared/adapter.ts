@@ -1,5 +1,6 @@
 // Execution adapter: the ONLY place that knows about the judge provider. Swap hosted <-> self-hosted via env.
-export type Language = 'c' | 'python'
+export const LANGUAGES = ['c', 'cpp', 'java', 'python'] as const
+export type Language = typeof LANGUAGES[number]
 export interface ExecJob { language: Language; source: string; stdin: string; timeLimitMs: number; memoryLimitKb: number }
 export type Outcome = 'ok' | 'compile_error' | 'runtime_error' | 'time_limit' | 'internal_error'
 export interface ExecResult { outcome: Outcome; stdout: string; stderr: string; compileOutput: string; timeMs: number | null; memoryKb: number | null; message?: string }
@@ -18,7 +19,7 @@ export function judge0ConfigFromEnv(get: (k: string) => string | undefined): Jud
   const raw = get('JUDGE0_HEADERS')
   if (raw) { try { headers = JSON.parse(raw) } catch { throw new Error('JUDGE0_HEADERS must be valid JSON') } }
   return { baseUrl: url, headers,
-    langIds: { c: Number(get('JUDGE0_LANG_C') || 50), python: Number(get('JUDGE0_LANG_PYTHON') || 71) },
+    langIds: { c: Number(get('JUDGE0_LANG_C') || 50), cpp: Number(get('JUDGE0_LANG_CPP') || 54), java: Number(get('JUDGE0_LANG_JAVA') || 62), python: Number(get('JUDGE0_LANG_PYTHON') || 71) },
     pollIntervalMs: 1000, timeoutMs: Number(get('JUDGE0_TIMEOUT_MS') || 30000) }
 }
 

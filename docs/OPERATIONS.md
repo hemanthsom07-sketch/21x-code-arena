@@ -52,7 +52,7 @@ Do not claim the platform supports N simultaneous participants until a run at N 
 ## 5. Event-day checklist
 **Day before**
 - [ ] Migration 0005 applied; `supabase/checks/competition_checks.sql` printed ALL CHECKS PASSED (on a dev project or after backing up)
-- [ ] Functions deployed: `run submit leaderboard activate`; secrets set (`PISTON_URL`, `PISTON_TOKEN`, `ALLOWED_ORIGINS`)
+- [ ] Functions deployed: `run submit leaderboard otp-request`; secrets set (`PISTON_URL`, `PISTON_TOKEN`, `ALLOWED_ORIGINS`)
 - [ ] Stable judge host live; `npm run verify:judge -- --bench` all PASS; bench jobs/s noted
 - [ ] Load test passed at your target size; test data deleted, scores recomputed
 - [ ] Roster imported, activation codes generated and handed out, a few students activated and signed in end-to-end

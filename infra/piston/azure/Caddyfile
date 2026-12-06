@@ -1,0 +1,18 @@
+# Piston has NO authentication of its own. Over HTTPS this proxy allows exactly one request shape:
+# POST /api/v2/execute with the secret X-Judge-Token header. Everything else is refused.
+{$JUDGE_HOST} {
+	@judge {
+		method POST
+		path /api/v2/execute
+		header X-Judge-Token {$JUDGE_TOKEN}
+	}
+	handle @judge {
+		request_body {
+			max_size 256KB
+		}
+		reverse_proxy piston:2000
+	}
+	handle {
+		respond "forbidden" 403
+	}
+}

@@ -11,7 +11,7 @@ import { toolchainProblem } from './helpers/localAdapter.ts'
 const env = (o: Record<string, string>) => (k: string) => o[k]
 const job = (over: Partial<ExecJob> = {}): ExecJob => ({ language: 'c', source: 'SRC', stdin: 'IN', timeLimitMs: 2000, memoryLimitKb: 64000, ...over })
 const cfg = (f: typeof fetch, over: Partial<PistonConfig> = {}): PistonConfig => ({ baseUrl: 'http://p.test', headers: { 'X-Judge-Token': 'TOK' },
-  langs: { c: { language: 'c', version: '*' }, python: { language: 'python', version: '*' } }, concurrency: 4, compileTimeoutMs: 10000, requestTimeoutMs: 5000, maxRunTimeoutMs: 10000, fetchImpl: f, ...over })
+  langs: { c: { language: 'c', version: '*' }, cpp: { language: 'c++', version: '*' }, java: { language: 'java', version: '*' }, python: { language: 'python', version: '*' } }, concurrency: 4, compileTimeoutMs: 10000, requestTimeoutMs: 5000, maxRunTimeoutMs: 10000, fetchImpl: f, ...over })
 const reply = (body: any, status = 200, delay = 0) => (async () => { if (delay) await new Promise(r => setTimeout(r, delay)); return { ok: status < 300, status, json: async () => body } }) as any
 const okRun = { language: 'c', run: { stdout: 'out', stderr: '', code: 0, signal: null } }
 

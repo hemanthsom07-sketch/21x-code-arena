@@ -14,6 +14,15 @@ test('CORS: wildcard by default; allow-list echoes only listed origins', () => {
   assert.equal(corsHeaders('https://evil.example', a)['Access-Control-Allow-Origin'], undefined)
   assert.equal(corsHeaders(null, a)['Access-Control-Allow-Origin'], undefined)
 })
+test('CORS: preflight is cacheable (saves Edge Function invocations) in every mode', () => {
+  for (const hdrs of [corsHeaders('https://x.io', undefined), corsHeaders('https://a.io', 'https://a.io'), corsHeaders('https://evil.io', 'https://a.io'), corsHeaders('https://a.io', undefined, true)])
+    assert.equal(hdrs['Access-Control-Max-Age'], '7200')
+})
+test('CORS: production mode fails closed when the allow-list is missing or a wildcard', () => {
+  for (const allowed of [undefined, '', '*', 'https://a.io,*']) assert.equal(corsHeaders('https://a.io', allowed, true)['Access-Control-Allow-Origin'], undefined, String(allowed))
+  assert.equal(corsHeaders('https://a.io', 'https://a.io', true)['Access-Control-Allow-Origin'], 'https://a.io')
+  assert.equal(corsHeaders('https://evil.io', 'https://a.io', true)['Access-Control-Allow-Origin'], undefined)
+})
 test('readJsonLimited: parses, rejects oversize (declared and actual) and bad JSON', async () => {
   const mk = (body: string, headers: Record<string, string> = {}) => new Request('http://x/', { method: 'POST', body, headers })
   assert.deepEqual(await readJsonLimited(mk('{"a":1}')), { ok: true, body: { a: 1 } })

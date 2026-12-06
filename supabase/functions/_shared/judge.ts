@@ -1,6 +1,6 @@
 import type { ExecResult } from './adapter.ts'
 
-export const MAX_SOURCE_BYTES = 65536
+export const MAX_SOURCE_BYTES = 32768   // keep equal to the octet_length check in begin_submission (migration 0006)
 export const MAX_STDIN_BYTES = 16384
 export const MAX_DISPLAY_CHARS = 2000
 export type Verdict = 'accepted' | 'wrong_answer' | 'time_limit_exceeded' | 'runtime_error' | 'compilation_error' | 'internal_error'
@@ -38,9 +38,11 @@ export interface Summary { verdict: Verdict; passed: number; total: number; time
 /** Builds the student-visible summary. Hidden tests contribute ONLY index/verdict/time: never input, expected, actual or stderr
  *  (a program could echo hidden input to stdout/stderr, so those are withheld for hidden tests). */
 export function summarize(tests: { input: string; expected_output: string; is_hidden: boolean }[], res: ExecResult[]): Summary {
+  // Fail-fast grading may have run only a prefix of the tests: `res` can be shorter than `tests`; `total` stays the full count.
+  const ran = tests.slice(0, res.length)
   const per = res.map((r, i) => judgeOne(r, tests[i].expected_output))
   const verdict = worstVerdict(per)
-  const results: PublicTestResult[] = tests.map((t, i) => {
+  const results: PublicTestResult[] = ran.map((t, i) => {
     const base = { index: i + 1, hidden: t.is_hidden, verdict: per[i], time_ms: res[i].timeMs }
     return t.is_hidden ? base : { ...base, input: truncate(t.input), expected: truncate(t.expected_output), actual: truncate(res[i].stdout), stderr: truncate(res[i].stderr) }
   })
@@ -51,6 +53,7 @@ export function summarize(tests: { input: string; expected_output: string; is_hi
     const i = per.indexOf(verdict)
     message = `${VERDICT_LABEL[verdict]} on ${tests[i].is_hidden ? 'hidden ' : ''}test #${i + 1}.`
     if (!tests[i].is_hidden && res[i].stderr) message += '\n' + truncate(res[i].stderr)
+    if (res.length < tests.length) message += '\nGrading stopped at the first failing test.'
   }
   const nums = (f: (r: ExecResult) => number | null) => { const v = res.map(f).filter((x): x is number => x != null); return v.length ? Math.max(...v) : null }
   return { verdict, passed: per.filter(v => v === 'accepted').length, total: tests.length,

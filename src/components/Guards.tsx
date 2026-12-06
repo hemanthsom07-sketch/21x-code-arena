@@ -20,8 +20,8 @@ function Disabled() {
 function Layout({ role, children }: { role: Role; children: React.ReactNode }) {
   const { profile, signOut } = useAuth()
   const links = role === 'admin'
-    ? [['/admin', 'Challenges'], ['/admin/event', 'Event'], ['/admin/participants', 'Participants'], ['/admin/monitor', 'Monitoring'], ['/admin/results', 'Results']]
-    : [['/', 'Dashboard'], ['/leaderboard', 'Leaderboard'], ['/submissions', 'Submissions']]
+    ? [['/admin', 'Challenges'], ['/admin/event', 'Event'], ['/admin/participants', 'Participants'], ['/admin/monitor', 'Monitoring'], ['/admin/results', 'Results'], ['/admin/sponsors', 'Sponsors'], ['/admin/security', 'Security']]
+    : [['/', 'Dashboard'], ['/leaderboard', 'Leaderboard'], ['/submissions', 'Submissions'], ['/rules', 'Rule Book']]
   return (
     <div className="min-h-screen">
       <header className="border-b border-white/10 bg-black/30 backdrop-blur">

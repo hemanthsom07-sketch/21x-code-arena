@@ -1,0 +1,42 @@
+# Production judge for the Azure VM: Piston (sandbox, localhost only) + Caddy (public HTTPS, token required).
+# NOT yet run by me. Start:  docker compose up -d      (from this folder, after creating .env from .env.example)
+services:
+  piston:
+    image: ghcr.io/engineer-man/piston     # after your first successful verify, pin to the digest: docker inspect --format '{{index .RepoDigests 0}}' ghcr.io/engineer-man/piston
+    restart: unless-stopped
+    privileged: true                        # required by Piston's isolation (cgroup v2 host)
+    mem_limit: 6g                           # leaves ~2 GB for the OS and Caddy on an 8 GB VM
+    tmpfs:
+      - /piston/jobs:exec,uid=1000,gid=1000,mode=711,size=1g
+      - /tmp:exec,size=512m
+    volumes:
+      - piston-packages:/piston/packages
+    environment:
+      PISTON_OUTPUT_MAX_SIZE: "65536"
+      PISTON_RUN_TIMEOUT: "10000"
+      PISTON_COMPILE_TIMEOUT: "15000"
+      PISTON_RUN_MEMORY_LIMIT: "-1"         # per-request limits come from each question (Java gets a floor in the Edge Function)
+      PISTON_MAX_OPEN_FILES: "256"
+      PISTON_MAX_PROCESS_COUNT: "256"       # the JVM starts many threads; 128 is too tight
+      PISTON_MAX_CONCURRENT_JOBS: "${JUDGE_MAX_JOBS:-2}"   # about the number of CPU cores (B2as_v2 = 2)
+      PISTON_DISABLE_NETWORKING: "true"
+    ports:
+      - "127.0.0.1:2000:2000"               # localhost only (runtime install + local verification). NEVER publish this.
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [piston]
+    environment:
+      JUDGE_TOKEN: "${JUDGE_TOKEN:?Set JUDGE_TOKEN in .env}"
+      JUDGE_HOST: "${JUDGE_HOST:?Set JUDGE_HOST in .env (the VM's cloudapp.azure.com name)}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data                    # keeps the HTTPS certificate across restarts
+      - caddy-config:/config
+    ports:
+      - "80:80"                             # needed for the automatic certificate
+      - "443:443"
+volumes:
+  piston-packages:
+  caddy-data:
+  caddy-config:
